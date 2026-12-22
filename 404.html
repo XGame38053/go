@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Redirecting...</title>
+  </head>
+  <body style="font-family:sans-serif;text-align:center;margin-top:60px;">
+    <p id="status">Redirecting...</p>
+    <script>
+      var SCRIPT_URL = "PASTE_YOUR_ENDPOINT_URL_HERE";
+      
+      var pathParts = window.location.pathname.split('/').filter(Boolean);
+      var code = pathParts[pathParts.length - 1];
+
+      if (code && code !== "go") {
+        fetch(SCRIPT_URL + "?action=redirect&id=" + encodeURIComponent(code))
+          .then(res => res.json())
+          .then(data => {
+            if (data.url) {
+              window.location.replace(data.url);
+            } else {
+              document.getElementById("status").innerText = "Link not found";
+            }
+          })
+          .catch(() => {
+            document.getElementById("status").innerText = "Error loading link";
+          });
+      }
+    </script>
+  </body>
+</html>

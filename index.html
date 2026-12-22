@@ -52,7 +52,7 @@
 </div>
 
 <script>
-  var SCRIPT_URL = "PASTE_YOUR_ENDPOINT_URL_HERE";
+  var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyDitH-XeJXSP897rFeykpsP4jEKDHDXTUiEV8QQl9h7BbVR1fIIb4q9Pgg5v_SQvWnYw/exec";
   var BASE_SHORT_URL = window.location.origin + window.location.pathname.replace(/index\.html$/, "");
   if (!BASE_SHORT_URL.endsWith("/")) BASE_SHORT_URL += "/";
 
@@ -62,13 +62,19 @@
     login();
   }
 
+  function callApi(params) {
+    return fetch(SCRIPT_URL + "?" + params, {
+      method: "GET",
+      redirect: "follow"
+    }).then(res => res.json());
+  }
+
   function login() {
     var pass = document.getElementById("password-input").value.trim();
     if (!pass) return;
     document.getElementById("login-error").innerText = "Checking...";
 
-    fetch(SCRIPT_URL + "?action=list&pass=" + encodeURIComponent(pass))
-      .then(res => res.json())
+    callApi("action=list&pass=" + encodeURIComponent(pass))
       .then(data => {
         if (data.error === "wrong_password") {
           document.getElementById("login-error").innerText = "Incorrect password";
@@ -79,6 +85,9 @@
           document.getElementById("admin-box").classList.remove("hidden");
           renderLinks(data.links || []);
         }
+      })
+      .catch(err => {
+        document.getElementById("login-error").innerText = "Connection error. Check SCRIPT_URL and access permissions.";
       });
   }
 
@@ -89,8 +98,7 @@
 
   function loadLinks() {
     var pass = localStorage.getItem("shortener_pass");
-    fetch(SCRIPT_URL + "?action=list&pass=" + encodeURIComponent(pass))
-      .then(res => res.json())
+    callApi("action=list&pass=" + encodeURIComponent(pass))
       .then(data => renderLinks(data.links || []));
   }
 
@@ -126,10 +134,7 @@
     if (!url) { alert("Please enter a URL"); return; }
 
     document.getElementById("status").innerText = "Creating...";
-    var reqUrl = SCRIPT_URL + "?action=add&url=" + encodeURIComponent(url) + "&code=" + encodeURIComponent(code) + "&pass=" + encodeURIComponent(pass);
-    
-    fetch(reqUrl)
-      .then(res => res.json())
+    callApi("action=add&url=" + encodeURIComponent(url) + "&code=" + encodeURIComponent(code) + "&pass=" + encodeURIComponent(pass))
       .then(data => {
         if (data.success) {
           var created = BASE_SHORT_URL + data.code;
@@ -144,7 +149,7 @@
   function deleteLink(code) {
     if (!confirm("Delete link /" + code + "?")) return;
     var pass = localStorage.getItem("shortener_pass");
-    fetch(SCRIPT_URL + "?action=delete&code=" + encodeURIComponent(code) + "&pass=" + encodeURIComponent(pass))
+    callApi("action=delete&code=" + encodeURIComponent(code) + "&pass=" + encodeURIComponent(pass))
       .then(() => loadLinks());
   }
 

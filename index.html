@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Link Shortener</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; color: #333; margin: 0; padding: 20px; }
+    .container { max-width: 600px; margin: 30px auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; color: #1a73e8; }
+    input { width: 100%; padding: 10px; margin: 6px 0 15px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+    button { background: #1a73e8; color: white; border: none; padding: 11px 18px; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1557b0; }
+    .btn-sm { padding: 6px 10px; font-size: 13px; margin-left: 5px; }
+    .btn-del { background: #d93025; }
+    .btn-del:hover { background: #b3261e; }
+    .hidden { display: none; }
+    .link-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; gap: 10px; }
+    .link-info { overflow: hidden; }
+    .short-url { font-weight: bold; color: #1a73e8; text-decoration: none; display: block; }
+    .long-url { font-size: 13px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+    #status { margin-top: 10px; font-weight: bold; color: #188038; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Link Shortener</h2>
+
+  <div id="login-box">
+    <label>Enter admin password:</label>
+    <input type="password" id="password-input" placeholder="Password">
+    <button onclick="login()">Sign In</button>
+    <p id="login-error" style="color:#d93025;"></p>
+  </div>
+
+  <div id="admin-box" class="hidden">
+    <label>Destination URL (with https://):</label>
+    <input type="text" id="url" placeholder="https://example.com">
+    
+    <label>Custom short code (optional):</label>
+    <input type="text" id="code" placeholder="e.g., tg">
+    
+    <button onclick="addLink()">Shorten Link</button>
+    <button class="btn-sm" style="background:#666; float:right;" onclick="logout()">Sign Out</button>
+    
+    <div id="status"></div>
+
+    <h3 style="margin-top:30px;">My Links</h3>
+    <div id="links-list">Loading...</div>
+  </div>
+</div>
+
+<script>
+  var SCRIPT_URL = "PASTE_YOUR_ENDPOINT_URL_HERE";
+  var BASE_SHORT_URL = window.location.origin + window.location.pathname.replace(/index\.html$/, "");
+  if (!BASE_SHORT_URL.endsWith("/")) BASE_SHORT_URL += "/";
+
+  var savedPass = localStorage.getItem("shortener_pass");
+  if (savedPass) {
+    document.getElementById("password-input").value = savedPass;
+    login();
+  }
+
+  function login() {
+    var pass = document.getElementById("password-input").value.trim();
+    if (!pass) return;
+    document.getElementById("login-error").innerText = "Checking...";
+
+    fetch(SCRIPT_URL + "?action=list&pass=" + encodeURIComponent(pass))
+      .then(res => res.json())
+      .then(data => {
+        if (data.error === "wrong_password") {
+          document.getElementById("login-error").innerText = "Incorrect password";
+          localStorage.removeItem("shortener_pass");
+        } else {
+          localStorage.setItem("shortener_pass", pass);
+          document.getElementById("login-box").classList.add("hidden");
+          document.getElementById("admin-box").classList.remove("hidden");
+          renderLinks(data.links || []);
+        }
+      });
+  }
+
+  function logout() {
+    localStorage.removeItem("shortener_pass");
+    location.reload();
+  }
+
+  function loadLinks() {
+    var pass = localStorage.getItem("shortener_pass");
+    fetch(SCRIPT_URL + "?action=list&pass=" + encodeURIComponent(pass))
+      .then(res => res.json())
+      .then(data => renderLinks(data.links || []));
+  }
+
+  function renderLinks(links) {
+    var list = document.getElementById("links-list");
+    if (links.length === 0) {
+      list.innerHTML = "<p style='color:#777;'>No links yet</p>";
+      return;
+    }
+    list.innerHTML = "";
+    links.forEach(item => {
+      var fullShort = BASE_SHORT_URL + item.code;
+      var div = document.createElement("div");
+      div.className = "link-item";
+      div.innerHTML = `
+        <div class="link-info">
+          <a class="short-url" href="${fullShort}" target="_blank">${fullShort}</a>
+          <div class="long-url" title="${item.url}">${item.url}</div>
+        </div>
+        <div>
+          <button class="btn-sm" onclick="copyText('${fullShort}')">Copy</button>
+          <button class="btn-sm btn-del" onclick="deleteLink('${item.code}')">Delete</button>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function addLink() {
+    var url = document.getElementById("url").value.trim();
+    var code = document.getElementById("code").value.trim();
+    var pass = localStorage.getItem("shortener_pass");
+    if (!url) { alert("Please enter a URL"); return; }
+
+    document.getElementById("status").innerText = "Creating...";
+    var reqUrl = SCRIPT_URL + "?action=add&url=" + encodeURIComponent(url) + "&code=" + encodeURIComponent(code) + "&pass=" + encodeURIComponent(pass);
+    
+    fetch(reqUrl)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          var created = BASE_SHORT_URL + data.code;
+          document.getElementById("status").innerHTML = 'Ready: <a href="' + created + '" target="_blank">' + created + '</a>';
+          document.getElementById("url").value = "";
+          document.getElementById("code").value = "";
+          loadLinks();
+        }
+      });
+  }
+
+  function deleteLink(code) {
+    if (!confirm("Delete link /" + code + "?")) return;
+    var pass = localStorage.getItem("shortener_pass");
+    fetch(SCRIPT_URL + "?action=delete&code=" + encodeURIComponent(code) + "&pass=" + encodeURIComponent(pass))
+      .then(() => loadLinks());
+  }
+
+  function copyText(text) {
+    navigator.clipboard.writeText(text);
+    alert("Copied: " + text);
+  }
+</script>
+
+</body>
+</html>
